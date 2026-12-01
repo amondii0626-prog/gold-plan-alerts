@@ -18,11 +18,13 @@ const STATE_FILE = process.env.STATE_FILE || 'state.json';
 const RD = +process.env.RETRY_MS >= 0 && process.env.RETRY_MS !== '' && process.env.RETRY_MS != null ? +process.env.RETRY_MS : 1500; // retry pause (ms)
 const FAIL_WARN = 6; // consecutive failed runs (~30 min) before a warning push
 
-const SRC = [
-  { n: 'XAUUSDT', b: 'https://fapi.binance.com', k: '/fapi/v1/klines', t: '/fapi/v1/ticker/price', s: 'XAUUSDT' },
-  { n: 'PAXG', b: 'https://data-api.binance.vision', k: '/api/v3/klines', t: '/api/v3/ticker/price', s: 'PAXGUSDT' },
-  { n: 'PAXG', b: 'https://api.binance.com', k: '/api/v3/klines', t: '/api/v3/ticker/price', s: 'PAXGUSDT' },
-];
+// Data source. Default = PAXG spot (the web app uses the same default, so signals are identical).
+// To use XAUUSDT futures instead, add SOURCE: xau to the workflow env and switch the app's price source to match.
+const WANT = process.env.SOURCE === 'xau' ? 'XAUUSDT' : 'PAXG';
+const SX = { n: 'XAUUSDT', b: 'https://fapi.binance.com', k: '/fapi/v1/klines', t: '/fapi/v1/ticker/price', s: 'XAUUSDT' };
+const SV = { n: 'PAXG', b: 'https://data-api.binance.vision', k: '/api/v3/klines', t: '/api/v3/ticker/price', s: 'PAXGUSDT' };
+const SA = { n: 'PAXG', b: 'https://api.binance.com', k: '/api/v3/klines', t: '/api/v3/ticker/price', s: 'PAXGUSDT' };
+const SRC = WANT === 'XAUUSDT' ? [SX, SV, SA] : [SV, SA, SX];
 
 const log = (...a) => console.log(...a);
 const money = (n) => (n < 0 ? '-' : '') + '$' + Math.abs(n).toFixed(2);
@@ -114,6 +116,7 @@ function writeState(st, before) {
 async function main() {
   const raw = (() => { try { return JSON.stringify(readState(), null, 2) + '\n'; } catch (e) { return ''; } })();
   const st = readState();
+  st.cfg = { tf: TF, mode: MODE, src: WANT === 'XAUUSDT' ? 'xau' : 'paxg', bal: BAL, risk: RISK }; // shown in the app so you can compare settings
   let data;
   try {
     data = await loadCandles();
@@ -156,9 +159,10 @@ async function main() {
         'SL ' + (act.sl + off).toFixed(2) + '\n' +
         'TP ' + (act.tp + off).toFixed(2) + ' (1:' + mo.RR + ')\n' +
         'Лот ' + c.lot.toFixed(2) + ' · эрсдэл ' + money(c.act) +
-        (src.n !== 'XAUUSDT' ? '\n(өгөгдөл: ' + src.n + ' — нөөц эх үүсвэр)' : '');
+        (src.n !== WANT ? '\n(өгөгдөл: ' + src.n + ' — нөөц эх үүсвэр)' : '');
       await push(title, msg, act.dr);
       st.id = id;
+      st.last = { t: K[act.i].t, dr: act.dr, e: +(act.e + off).toFixed(2), sl: +(act.sl + off).toFixed(2), tp: +(act.tp + off).toFixed(2), at: Date.now() };
       log('push sent: ' + title);
     } else {
       log('signal already sent: ' + id);
