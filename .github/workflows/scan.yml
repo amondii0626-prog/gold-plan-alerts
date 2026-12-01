@@ -27,7 +27,7 @@ jobs:
       - name: Scan for a new signal
         run: node scan.js
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOPIC: ${{ vars.NTFY_TOPIC }}
           MODE: ${{ vars.MODE }}
           TF: ${{ vars.TF }}
           BAL: ${{ vars.BAL }}
