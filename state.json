@@ -1,4 +1,11 @@
 {
   "fails": 0,
-  "warned": false
+  "warned": false,
+  "cfg": {
+    "tf": "5m",
+    "mode": 1,
+    "src": "paxg",
+    "bal": 25,
+    "risk": 5
+  }
 }
